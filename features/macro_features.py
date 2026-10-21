@@ -1,4 +1,3 @@
-import yfinance as yf
 import pandas as pd
 
 tickers = {
@@ -10,15 +9,15 @@ tickers = {
 }
 
 def get_macro_features(start, end):
+    import yfinance as yf
+
     dfs = []
 
     for name, ticker in tickers.items():
         df = yf.download(ticker, start=start, end=end)
         df = df[["Close"]].rename(columns={"Close": name})
-        df[name] = df[name].pct_change()
+        df[name] = df[name].pct_change(fill_method=None)
         dfs.append(df)
 
     macro_df = pd.concat(dfs, axis=1)
-    macro_df = macro_df.shift(1)     # attach overnight info
-
     return macro_df

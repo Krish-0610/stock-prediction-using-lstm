@@ -1,43 +1,23 @@
-import os
-import pandas as pd
-from datetime import datetime, timedelta
+"""Inference settings shared with training."""
 
-PROJECT_DIR = os.path.join(os.path.dirname(__file__), "..")
+from datetime import timedelta
 
-LOOKBACK = 100
-TARGET_COLS = ["Close", "Open"]
-
-BASE_MODEL_DIR = os.path.join(PROJECT_DIR, "models")
-MODEL_FILENAME = "model.keras"
-TARGET_SCALER_FILENAME = "target_scaler.gz"
-INPUT_SCALER_FILENAME = "input_scaler.gz"
-METADATA_FILENAME = "metadata.json"
-
-INDEX_CONFIG = {
-    "nifty50": {"ticker": "^NSEI"},
-    "banknifty": {"ticker": "^NSEBANK"},
-    "niftyit": {"ticker": "^CNXIT"},
-    "niftyauto": {"ticker": "^CNXAUTO"},
-    "niftymetal": {"ticker": "^CNXMETAL"},
-}
-
-FETCH_DAYS = 500
-
-RETURN_INVERSE_SCALE = True
+from training.config import (
+    BASE_MODEL_DIR,
+    INDEX_CONFIG,
+    INPUT_SCALER_FILENAME,
+    LOOKBACK,
+    METADATA_FILENAME,
+    MODEL_FILENAME,
+    TARGET_SCALER_FILENAME,
+)
+from utils.market_calendar import latest_completed_session
 
 
-def get_fetch_window():
-    now = pd.Timestamp.now(tz="Asia/Kolkata")
-    market_close = now.normalize() + pd.Timedelta(hours=15, minutes=30)
+FETCH_DAYS = 650
 
-    if now < market_close:
-        data_cutoff = now.normalize() - pd.Timedelta(days=1)
-        prediction_day = now.normalize()  # today
-    else:
-    # Market CLOSED
-        data_cutoff = now.normalize()
-        prediction_day = now.normalize() + pd.Timedelta(days=1)
 
-    end = data_cutoff + pd.Timedelta(days=1)
-    start = end - pd.Timedelta(days=FETCH_DAYS)
-    return start, end
+def get_fetch_window(now=None):
+    completed = latest_completed_session(now)
+    end = completed + timedelta(days=1)  # Yahoo's end date is exclusive.
+    return end - timedelta(days=FETCH_DAYS), end

@@ -1,5 +1,4 @@
 import pandas as pd
-import yfinance as yf
 import os
 
 # =========================
@@ -35,12 +34,16 @@ INDIA_POLICY_EVENT_DATES = {
 
 
 def fetch_returns(start_date: str, end_date: str) -> pd.DataFrame:
+    import yfinance as yf
+
     tickers = [SPX_TICKER, CRUDE_TICKER]
 
-    df = yf.download(tickers, start=start_date, end=end_date, progress=False)["Close"]
-
-    returns = df.pct_change().fillna(0.0)
-    returns.columns = ["spx_ret", "crude_ret"]
+    prices = yf.download(tickers, start=start_date, end=end_date, progress=False)["Close"]
+    missing = set(tickers) - set(prices.columns)
+    if missing:
+        raise ValueError(f"Missing event-flag price series: {sorted(missing)}")
+    returns = prices[[SPX_TICKER, CRUDE_TICKER]].pct_change(fill_method=None).fillna(0.0)
+    returns = returns.rename(columns={SPX_TICKER: "spx_ret", CRUDE_TICKER: "crude_ret"})
     return returns
 
 

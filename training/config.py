@@ -2,8 +2,8 @@
 # GLOBAL TRAINING CONFIG
 # =========================
 
-from datetime import datetime
 import os
+import pandas as pd
 
 PROJECT_DIR = os.path.join(os.path.dirname(__file__), "..")
 
@@ -11,6 +11,7 @@ PROJECT_DIR = os.path.join(os.path.dirname(__file__), "..")
 LOOKBACK = 100
 TRAIN_YEARS = 10
 SPLIT_RATIO = 0.7
+ARTIFACT_VERSION = 2
 
 # ---------- MODEL ----------
 EPOCHS = 100
@@ -57,6 +58,6 @@ INDEX_CONFIG = {
 
 # ---------- TIME ----------
 def get_train_window():
-    end = datetime.now()
-    start = datetime(end.year - TRAIN_YEARS, end.month, end.day)
-    return start, end
+    end = pd.Timestamp.now(tz="Asia/Kolkata")
+    start = end - pd.DateOffset(years=TRAIN_YEARS)
+    return start.date(), end.date()
