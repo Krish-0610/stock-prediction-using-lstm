@@ -1,62 +1,61 @@
-# Python cache files
+# Python
 __pycache__/
 *.py[cod]
-*.pyo
+*.egg-info/
+build/
+dist/
 
-# Environment files
+# Environments and secrets
+.venv/
+venv/
+env/
 .env
 *.env
 
-# Jupyter Notebook checkpoints
-.ipynb_checkpoints/
-
-# Logs and debug files
-*.log
-*.out
-*.err
-
-# Virtual environment
-venv/
-env/
-
-
-# Model files
-*.h5
-*.pkl
-*.joblib
-*.keras
-
-experiment/
-
-# IDE specific files
+# Editors and OS
 .vscode/
 .idea/
-
-# OS generated files
 .DS_Store
 Thumbs.db
-
-# Tests
-# Additional OS generated files
 *.swp
 *.swo
 *.bak
 
-# Temporary files
+# Logs, temporary files, and coverage
+*.log
+*.out
+*.err
 *.tmp
 *.temp.*
-
-# Coverage reports
 .coverage
 coverage.xml
 htmlcov/
 
-# Build files
-build/
-dist/
-*.egg-info/
+# Node
+node_modules/
 
-node_modules
-test/
+# Local notes and scratch folders
 CONTEXT.md
-models
+test/
+experiment/
+
+# Research notebooks and the data they use are kept locally, not in git.
+notebooks/
+.ipynb_checkpoints/
+data/processed/
+data/news/
+news/
+
+# Model artifacts: only the files the API needs to serve a forecast, plus
+# the walk-forward report. Feature snapshots (features.csv.gz) are
+# regenerated on every retrain and stay local; their SHA-256 is in metadata.
+*.h5
+*.pkl
+*.joblib
+*.keras
+models/*/*
+!models/*/model.keras
+!models/*/input_scaler.gz
+!models/*/target_scaler.gz
+!models/*/metadata.json
+!models/*/walk_forward.json
