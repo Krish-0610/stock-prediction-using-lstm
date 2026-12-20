@@ -11,7 +11,7 @@ import pandas as pd
 
 from features.flags import build_flag_dataframe, fetch_returns
 from features.nse_history import download_nse_history
-from features.pipeline import build_features
+from features.pipeline import build_features, model_feature_columns
 from interface.evaluate import run_backtest
 from interface.predict import RetrainingRequiredError, load_artifacts, predict_next_day
 from training.metrics import compare_forecasts
@@ -135,23 +135,16 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(flags.iloc[-1]["oil_shock_flag"], 1)
 
     def test_macro_values_lag_after_alignment_to_nse_sessions(self):
-        dates = pd.to_datetime(["2026-10-16", "2026-10-19", "2026-10-21"])
-        ticker = "^NSEI"
-        columns = pd.MultiIndex.from_tuples([("Close", ticker), ("Open", ticker)])
-        prices = pd.DataFrame([[100, 99], [101, 100], [102, 101]], index=dates, columns=columns)
-        macro = pd.DataFrame({"sp500_ret_^GSPC": [0.01, 0.03, 0.04]}, index=dates)
-        flags = pd.DataFrame({"fed_policy_flag": [0, 1, 0]}, index=dates)
-        fake_yf = types.SimpleNamespace(download=lambda *args, **kwargs: prices)
-        with mock.patch.dict(sys.modules, {"yfinance": fake_yf}), \
-             mock.patch("features.pipeline.MIN_PRICE_BARS", 1), \
-             mock.patch("features.pipeline.add_technical_indicators", side_effect=lambda x: x), \
-             mock.patch("features.pipeline.get_macro_features", return_value=macro), \
-             mock.patch("features.pipeline.build_flag_dataframe", return_value=flags):
-            result = build_features(ticker, "2026-10-16", "2026-10-22")
-        self.assertEqual(result.index[0], dates[1])
-        self.assertAlmostEqual(result.iloc[0]["sp500_ret_^GSPC"], 0.01)
-        self.assertAlmostEqual(result.iloc[1]["sp500_ret_^GSPC"], 0.03)
-        self.assertEqual(result.iloc[1]["fed_policy_flag"], 1)
+        prices = self._synthetic_prices()
+        dates = prices.index
+        macro = pd.DataFrame({"sp500_ret_^GSPC": np.arange(len(dates)) / 1000}, index=dates)
+        flags = pd.DataFrame({"fed_policy_flag": 0}, index=dates)
+        flags.loc[dates[-2], "fed_policy_flag"] = 1
+        result = self._build_with_fake_sources(prices, macro, flags)
+        self.assertAlmostEqual(result.loc[dates[-1], "sp500_ret_^GSPC"], macro.iloc[-2, 0])
+        self.assertAlmostEqual(result.loc[dates[-2], "sp500_ret_^GSPC"], macro.iloc[-3, 0])
+        self.assertEqual(result.loc[dates[-1], "fed_policy_flag"], 1)
+        self.assertEqual(result.loc[dates[-2], "fed_policy_flag"], 0)
 
     def _build_with_fake_sources(self, prices, macro, flags, ticker="^NSEI"):
         fake_yf = types.SimpleNamespace(download=lambda *args, **kwargs: prices)
@@ -180,6 +173,18 @@ class FeatureTests(unittest.TestCase):
         result = self._build_with_fake_sources(prices, macro, flags)
         self.assertTrue(result.index.equals(dates[dates >= result.index[0]]))
         self.assertEqual(result.loc[dates[-1], "sp500_ret_^GSPC"], 0.0)
+
+    def test_model_features_do_not_depend_on_price_level(self):
+        flags_for = lambda idx: pd.DataFrame({"fed_policy_flag": 0}, index=idx)
+        macro_for = lambda idx: pd.DataFrame({"sp500_ret_^GSPC": 0.01}, index=idx)
+        low = self._synthetic_prices(scale=1.0)
+        high = self._synthetic_prices(scale=3.0)
+        a = self._build_with_fake_sources(low, macro_for(low.index), flags_for(low.index))
+        b = self._build_with_fake_sources(high, macro_for(high.index), flags_for(high.index))
+        columns = model_feature_columns(a)
+        self.assertIn("MA200_rel", columns)
+        self.assertNotIn("Close", columns)
+        pd.testing.assert_frame_equal(a[columns], b[columns], rtol=1e-9)
 
 
 class CalendarTests(unittest.TestCase):
@@ -276,7 +281,6 @@ class ArtifactAndBacktestTests(unittest.TestCase):
              mock.patch("interface.predict.build_features", return_value=frame):
             with self.assertRaisesRegex(RuntimeError, "implausible"):
                 predict_next_day("niftyauto", now)
-
 
 
 if __name__ == "__main__":

@@ -8,6 +8,29 @@ from utils.flatten import flatten_columns
 
 MIN_PRICE_BARS = 200
 
+# Raw price-scale columns. They stay in the frame for targets, display, and
+# price reconstruction, but are never model inputs: index levels drift far
+# outside the range a scaler saw during training.
+PRICE_LEVEL_COLUMNS = (
+    "Open", "High", "Low", "Close", "Volume",
+    "MA100", "MA200", "EMA50", "MACD", "MACD_Signal",
+)
+
+
+def add_relative_features(df):
+    """Scale-free versions of the price-level columns, relative to Close."""
+    df = df.copy()
+    close = df["Close"]
+    for column in ("High", "Low", "Open", "MA100", "MA200", "EMA50"):
+        df[f"{column}_rel"] = df[column] / close - 1
+    for column in ("MACD", "MACD_Signal"):
+        df[f"{column}_rel"] = df[column] / close
+    return df
+
+
+def model_feature_columns(df):
+    return [column for column in df.columns if column not in PRICE_LEVEL_COLUMNS]
+
 
 def build_features(ticker, start, end):
     import yfinance as yf
@@ -24,6 +47,11 @@ def build_features(ticker, start, end):
         )
 
     price_df = flatten_columns(add_technical_indicators(price_df))
+    price_df = price_df.rename(columns={
+        f"{column}_{ticker}": column
+        for column in ("Open", "High", "Low", "Close", "Volume")
+    })
+    price_df = add_relative_features(price_df)
     dates = price_df.index
 
     # Each macro return is computed on its own trading days. A NaN after the
@@ -40,7 +68,6 @@ def build_features(ticker, start, end):
 
     df = price_df.join([macro_df, flags])
     df = flatten_columns(df)
-    df = df.rename(columns={f"Open_{ticker}": "Open", f"Close_{ticker}": "Close"})
     df = df.dropna()
     if df.empty or not {"Open", "Close"}.issubset(df.columns):
         raise ValueError(f"Insufficient aligned feature data for {ticker}")

@@ -11,7 +11,7 @@ PROJECT_DIR = os.path.join(os.path.dirname(__file__), "..")
 LOOKBACK = 100
 TRAIN_YEARS = 10
 SPLIT_RATIO = 0.7
-ARTIFACT_VERSION = 2
+ARTIFACT_VERSION = 3
 
 # ---------- MODEL ----------
 EPOCHS = 100

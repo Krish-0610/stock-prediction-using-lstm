@@ -14,7 +14,7 @@ import keras
 from keras.callbacks import EarlyStopping
 from keras.utils import set_random_seed
 
-from features.pipeline import build_features
+from features.pipeline import build_features, model_feature_columns
 from training.config import (
     ARTIFACT_VERSION,
     BASE_MODEL_DIR,
@@ -91,7 +91,7 @@ def _fetch_index(ticker):
 def train_index(index_name, ticker):
     print(f"Training {index_name} ({ticker})")
     df = _fetch_index(ticker)
-    features = df.columns.tolist()
+    features = model_feature_columns(df)
     model, input_scaler, target_scaler, scores, epochs_used, split = _train_and_score(
         df, features, SPLIT_RATIO
     )
@@ -146,7 +146,7 @@ def walk_forward_index(index_name, ticker):
     All folds end before the final 30% holdout used by the saved model.
     """
     df = _fetch_index(ticker)
-    features = df.columns.tolist()
+    features = model_feature_columns(df)
     folds = []
     for fold, train_fraction in enumerate((0.4, 0.5, 0.6), start=1):
         train_end = int(len(df) * train_fraction)
