@@ -21,6 +21,11 @@ from training.config import ARTIFACT_VERSION
 from utils.market_calendar import latest_completed_session, next_trading_session
 
 
+# A next-session index move beyond this is treated as a model failure, not a
+# forecast. NIFTY 50 has moved more than 5% in a day only in rare crashes.
+MAX_FORECAST_MOVE = 0.05
+
+
 class RetrainingRequiredError(RuntimeError):
     pass
 
@@ -74,6 +79,12 @@ def predict_next_day(index_name, now=None):
     predicted_prices = latest_close * np.exp(predicted_returns)
     if not np.isfinite(predicted_prices).all() or (predicted_prices <= 0).any():
         raise RuntimeError("Non-finite or non-positive model forecast")
+    largest_move = float(np.max(np.abs(np.expm1(predicted_returns))))
+    if largest_move > MAX_FORECAST_MOVE:
+        raise RuntimeError(
+            f"Model forecast is implausible: a {largest_move:.1%} move from the "
+            f"last close exceeds the {MAX_FORECAST_MOVE:.0%} sanity limit"
+        )
 
     scores = metadata.get("holdout_metrics", {})
     lstm_mae = scores.get("lstm", {}).get("close", {}).get("mae")

@@ -13,7 +13,7 @@ from features.flags import build_flag_dataframe, fetch_returns
 from features.nse_history import download_nse_history
 from features.pipeline import build_features
 from interface.evaluate import run_backtest
-from interface.predict import RetrainingRequiredError, load_artifacts
+from interface.predict import RetrainingRequiredError, load_artifacts, predict_next_day
 from training.metrics import compare_forecasts
 from training.prepare_data import prepare_data
 from utils.market_calendar import (
@@ -250,6 +250,33 @@ class ArtifactAndBacktestTests(unittest.TestCase):
         )
         self.assertEqual(report["holdout_end"], dates[14].date().isoformat())
         self.assertEqual(report["summary"]["total_predictions"], 3)
+
+    def test_implausible_forecast_is_not_served(self):
+        dates = pd.bdate_range("2026-10-05", "2026-10-19")
+        frame = pd.DataFrame({"Close": 28436.25, "Open": 28400.0}, index=dates)
+        metadata = {
+            "features": ["Close", "Open"], "time_step": 3,
+            "trained_on": "2026-10-20T00:00:00+00:00", "holdout_metrics": {},
+        }
+
+        class IdentityScaler:
+            def transform(self, values):
+                return np.asarray(values)
+
+            def inverse_transform(self, values):
+                return values
+
+        class CrashModel:  # the -13% NIFTY AUTO forecast seen in the API
+            def predict(self, values, verbose=0):
+                return np.array([[np.log(24704 / 28436.25), np.log(25070 / 28436.25)]])
+
+        artifacts = (CrashModel(), IdentityScaler(), IdentityScaler(), metadata)
+        now = datetime(2026, 10, 19, 16, 0, tzinfo=IST)
+        with mock.patch("interface.predict.load_artifacts", return_value=artifacts), \
+             mock.patch("interface.predict.build_features", return_value=frame):
+            with self.assertRaisesRegex(RuntimeError, "implausible"):
+                predict_next_day("niftyauto", now)
+
 
 
 if __name__ == "__main__":
