@@ -26,9 +26,12 @@ def build_features(ticker, start, end):
     price_df = flatten_columns(add_technical_indicators(price_df))
     dates = price_df.index
 
+    # Each macro return is computed on its own trading days. A NaN after the
+    # outer join means that market was closed (e.g. a US holiday), so there
+    # was no move: use 0 rather than dropping the NSE session.
+    macro_df = get_macro_features(dates.min(), dates.max()).fillna(0.0)
     # Align source returns to NSE sessions first, then lag one NSE session.
     # This avoids using a US close before it was available in India.
-    macro_df = get_macro_features(dates.min(), dates.max())
     macro_df = macro_df.reindex(dates, method="ffill").shift(1)
     macro_df = flatten_columns(macro_df)
 

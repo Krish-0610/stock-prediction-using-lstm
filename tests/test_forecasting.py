@@ -153,6 +153,34 @@ class FeatureTests(unittest.TestCase):
         self.assertAlmostEqual(result.iloc[1]["sp500_ret_^GSPC"], 0.03)
         self.assertEqual(result.iloc[1]["fed_policy_flag"], 1)
 
+    def _build_with_fake_sources(self, prices, macro, flags, ticker="^NSEI"):
+        fake_yf = types.SimpleNamespace(download=lambda *args, **kwargs: prices)
+        with mock.patch.dict(sys.modules, {"yfinance": fake_yf}), \
+             mock.patch("features.pipeline.MIN_PRICE_BARS", 1), \
+             mock.patch("features.pipeline.get_macro_features", return_value=macro), \
+             mock.patch("features.pipeline.build_flag_dataframe", return_value=flags):
+            return build_features(ticker, prices.index[0], prices.index[-1])
+
+    def _synthetic_prices(self, scale=1.0, periods=260, ticker="^NSEI"):
+        dates = pd.bdate_range("2025-01-01", periods=periods)
+        close = scale * 100 * np.exp(np.cumsum(0.01 * np.sin(np.arange(periods))))
+        columns = pd.MultiIndex.from_product([["Close", "High", "Low", "Open", "Volume"], [ticker]])
+        values = np.column_stack([close, close * 1.01, close * 0.99, close * 0.998, np.zeros(periods)])
+        return pd.DataFrame(values, index=dates, columns=columns)
+
+    def test_session_with_a_missing_foreign_return_is_kept(self):
+        # A US holiday leaves NaN for US tickers on an NSE session.
+        prices = self._synthetic_prices()
+        dates = prices.index
+        macro = pd.DataFrame(
+            {"sp500_ret_^GSPC": 0.01, "usd_inr_ret_USDINR=X": 0.001}, index=dates
+        )
+        macro.loc[dates[-2], "sp500_ret_^GSPC"] = np.nan
+        flags = pd.DataFrame({"fed_policy_flag": 0}, index=dates)
+        result = self._build_with_fake_sources(prices, macro, flags)
+        self.assertTrue(result.index.equals(dates[dates >= result.index[0]]))
+        self.assertEqual(result.loc[dates[-1], "sp500_ret_^GSPC"], 0.0)
+
 
 class CalendarTests(unittest.TestCase):
     def test_weekend_and_nse_holiday(self):
