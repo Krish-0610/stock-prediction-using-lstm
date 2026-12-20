@@ -1,171 +1,148 @@
-# Stock Price Prediction Using Stacked LSTM with Macro Proxy Integration
+# NSE index forecasting research prototype
 
+This project predicts the next trading session's Open and Close for six NSE
+indices. A stacked LSTM consumes 100 completed sessions of price, technical,
+global-market, and event features. The Flask API serves forecasts and historical
+evaluation to a React dashboard. It is a research prototype, not a trading system.
 
-## 1. Overview
+## Current model status
 
-This project implements a deep learning–based stock price prediction system using **stacked LSTM (Long Short-Term Memory)** networks. The system models historical time-series data and extends it with macro proxy features and binary shock flags to improve next-day prediction robustness.
+As of December 18, 2026, all six indices have been retrained with artifact
+version 3. Version 3 uses only scale-free model inputs, such as `Close/MA200 - 1`,
+instead of raw index levels. It also keeps NSE sessions on which a foreign
+market was closed. Earlier versions silently dropped those sessions.
 
-The implemented pipeline supports:
-- Multi-feature time series forecasting   
-- Index-specific macro feature engineering   
-- Binary overnight event flags 
-- Model evaluation using regression metrics 
-- Interactive visualization of actual vs predicted values
+Every LSTM still has **higher holdout close-price MAE** than the
+unchanged-price baseline. Most still forecast an up move on nearly every
+session. Their forecasts are displayed as research outputs with this warning in
+the dashboard, not as validated trading signals. The API also refuses to serve
+any forecast of a move larger than 5% from the last close. The exact per-index
+scores and test dates are in each model's `metadata.json`.
 
-The system is designed for research and academic purposes.
+| Index | Holdout sessions | LSTM close MAE | Unchanged-price close MAE |
+| --- | ---: | ---: | ---: |
+| NIFTY 50 | 680 | 166.34 | 149.36 |
+| BANKNIFTY | 681 | 440.72 | 394.97 |
+| NIFTY IT | 681 | 394.53 | 373.88 |
+| NIFTY AUTO | 676 | 254.00 | 235.98 |
+| NIFTY METAL | 676 | 113.96 | 113.22 |
+| NIFTY FMCG | 676 | 525.66 | 373.16 |
 
-## 2. Introduction
-Traditional LSTM-based stock models learn:
+The holdouts run from mid-March 2024 through December 18, 2026. Three earlier
+expanding-window NIFTY 50 checks also trailed the unchanged-price baseline on
+close; their dates and scores are saved in `models/nifty50/walk_forward.json`.
 
-`P(t-n)...P(t) -> P(t+1)` 
+The indices are NIFTY 50 (`^NSEI`), BANKNIFTY (`^NSEBANK`), NIFTY IT
+(`^CNXIT`), NIFTY AUTO (`^CNXAUTO`), NIFTY METAL (`^CNXMETAL`), and NIFTY FMCG
+(`^CNXFMCG`). All use the same global-market proxy set; the proxies are not
+tailored to each index.
 
-This approach primarily captures temporal autocorrelation but ignores external macroeconomic shocks and overnight signals.
-To address this limitation, the architecture evolves into:
-  
-`[P(t-n)...P(t)] + [Macro\ Proxies] + [Shock\ Flags] -> P(t+1)`
+## Forecast definition
 
-This shifts the model from pure historical mapping to contextual next-day forecasting.
+An input window ends on completed NSE session **t−1**. Its two training targets
+are the returns observed on session **t**:
 
-The implementation includes:
-- Basic LSTM (Model_v0)  
-- Stacked multi-feature LSTM (Model_v1)
-- Extended macro-integrated model (Model_v2)
-
-Core implementation details are documented in the project notebooks and news integration design.
-
-## 3. Problem Statement
-
-Stock prices are influenced by:
-- Historical price structure
-- Technical indicators
-- Global market movements
-- Currency fluctuations
-- Interest rates
-- Geopolitical and macroeconomic shocks
-  
-A pure time-series LSTM fails to capture cross-market dependencies and overnight structural breaks.
-
-Objective:
-Develop an LSTM-based system that integrates:
-1. Historical price features
-2. Technical indicators
-3. Index-specific macro proxy signals
-4. Binary shock event flags
-To predict next trading day open and close prices.
-
-## 4. Approach (Flowchart)
-
-### System Flow
-<br><img width="1899" height="907" alt="image" src="https://github.com/user-attachments/assets/cf8747f9-31d9-4b78-acb1-34d1b7695dd0" />
-
-
-### Feature Structure
-Generalized feature vector:
-```
-[price_features] 
-+ [technical_indicators] 
-+ [index_specific_macro_features] 
-+ [binary_event_flags]
-```
-### Model Architecture
-- Input Layer
-- Stacked LSTM Layers
-- Dropout Regularization
-- Dense Output Layer
-- Separate outputs for Open and Close
-  
-Models implemented:
-|Model|Description|
-|---|---|
-|Model_v0|Basic LSTM using MA features|
-|Model_v1|Stacked LSTM with technical indicators|
-|Model_v2|Extended LSTM with macro proxy features|
-
-Now, I have the `train_model.py` that runs the pipeline for the new stocks and stores model file, scalers and metadata of given stocks.
-To make predictions just run the `predict.py` or run `app.py` for UI
-
-## 5. Scope
-
-### Current Scope
-- Predict next-day Open and Close
-- Multi-index support (NIFTY 50, BANKNIFTY, NIFTY IT, NIFTY AUTO, NIFTY METAL)
-- Technical indicator integration
-- Macro proxy mapping
-- Binary event flag system
-- Performance evaluation dashboard
-    
-### Out of Scope
-- High-frequency intraday prediction
-- Reinforcement learning trading strategies
-- Portfolio optimization    
-- Automated trade execution
-
-## 6. Outcomes
-
-### Streamlit UI
-<br>
-<img width="1899" height="907" alt="image" src="https://github.com/user-attachments/assets/21902943-fe39-417d-8563-87cae6d841da" />
-
-
-### Metrics
-
-#### Model_v1 Performance (Scaled Data)
-
-|Metric|Open|Close|
-|---|---|---|
-|MSE|0.0011|0.0017|
-|RMSE|0.0329|0.0417|
-|R²|0.9802|0.9686|
-
-#### Model_v2 Performance
-
-|Metric|Open|Close|
-|---|---|---|
-|MSE|0.0019|0.0020|
-|RMSE|0.0431|0.0443|
-|R²|0.9558|0.9518|
-
-## 7. Discussion
-
-### Observations
-1. Pure LSTM captures trend continuity but struggles with overnight shocks.  
-2. Macro proxies improve structural awareness.  
-3. Binary flags provide cleaner signal compared to raw sentiment scores.   
-4. Scaled models outperform raw-price models in convergence stability.  
-5. Adding features beyond optimal capacity can degrade generalization.
-    
-### Limitation
-- Market efficiency limits achievable accuracy. 
-- Prediction remains probabilistic, not deterministic. 
-- Sudden black-swan events remain unpredictable.
-
-### Expected Ceiling
-Directional accuracy typically stabilizes within a constrained band for daily predictions due to noise dominance in short-term markets.
-
-## 8. Future Work
-
-### 1. Tier-3 NLP Integration
-
-Pipeline:
-
-```
-News → Sentiment Model (FinBERT/VADER) 
-→ Daily Aggregation 
-→ Feature Injection into LSTM
+```text
+close target = log(Close[t] / Close[t−1])
+open target  = log(Open[t]  / Close[t−1])
 ```
 
-### 2. Regime Detection
-- Bull/Bear regime classifier
-- Volatility regime segmentation
+At inference the returns are multiplied back into the last completed Close.
+Only previous-session price features are in the input window. Macro returns and
+event flags are lagged by one NSE session after alignment to the NSE price dates.
+This conservative lag avoids using a global market close before it was available
+in India. Feature construction is shared by training, inference, and backtesting.
 
-### 3. Attention Mechanism
-- Replace vanilla LSTM with LSTM + Attention
-- Temporal feature weighting
+Model inputs are High, Low, and Open relative to Close, the distance of Close
+from MA100, MA200, and EMA50, and MACD and its signal relative to Close. They
+also include RSI, stochastic RSI, returns from S&P 500, NASDAQ, India VIX,
+crude oil, and USD/INR, plus five event flags. Raw price levels and volume
+stay in the feature table for targets and display, but are not model inputs.
+A foreign market closed on an NSE session contributes a zero return.
+The model has LSTM layers of 128 and 64 units followed by Dense layers of 25
+and 2 units. The dashboard's up/down label is the forecast's sign, not a
+separate market-regime classifier. News sentiment and transformers remain
+experiments or future work.
 
-### 4. Transformer-based Time Series
-- Temporal Fusion Transformer 
-- Informer / PatchTST
-    
-### 5. Probabilistic Forecasting
-- Prediction intervals
-- Quantile regression
+## Set up and run
+
+Use Python 3.12 or later and Node.js for the frontend. From the project root:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -e .
+python -m unittest discover -s tests -v
+```
+
+To retrain one index and write its model, scalers, and metadata:
+
+```powershell
+python -m training.train_model --index nifty50
+```
+
+Omit `--index` to retrain all six. Training downloads roughly ten years of
+market data. It fits input and target scalers only on the earlier 70% of target
+dates, uses a chronological validation tail for early stopping, and scores the
+last 30% after training. Saved metadata includes the date boundaries, feature
+order, dependency versions, seed, epoch count, and price-space holdout metrics.
+It also saves the exact aligned feature table as `features.csv.gz` with a SHA-256
+hash in metadata, so later data revisions can be detected.
+The LSTM is compared on identical dates with unchanged-price, mean-return, and
+Ridge baselines. Lower MAE/RMSE is better; directional accuracy is reported
+separately. A high historical price R² alone does not establish forecast value.
+
+For three expanding historical folds that end before the saved model's final
+30% holdout, run:
+
+```powershell
+python -m training.train_model --index nifty50 --walk-forward
+```
+
+That command writes `models/nifty50/walk_forward.json` and does not replace the
+saved forecast model. Each fold fits its own scalers and model on earlier dates.
+Model training is compute intensive; do not infer live accuracy from passing
+unit tests alone.
+
+To run the API and dashboard in separate terminals:
+
+```powershell
+python app.py
+```
+
+```powershell
+cd portal
+npm ci
+npm run dev
+```
+
+The frontend uses `http://localhost:5000/api` by default. Set `VITE_API_BASE`
+if the API is on another address. `npm run lint` and `npm run build` check the
+frontend. CLI inference is `python -m interface.predict --index nifty50`.
+
+## API and evaluation
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /api/config` | Available indices |
+| `GET /api/forecast?index=nifty50&days=365` | History, forecast when available, data date, forecast date, and explicit error/status when unavailable |
+| `GET /api/evaluation?index=nifty50` | Model metadata and full-holdout baseline comparison; legacy models have `retrain_required` status |
+| `GET /api/backtest?index=nifty50&days=30` | Latest **30 sessions within the saved test period**, never dates used for that model's training |
+
+The backtest does not retrain between dates. Use `--walk-forward` for a model
+that is trained separately on multiple chronological windows. External market
+data may be revised after training, so repeat evaluations when data changes.
+
+## Trading calendar
+
+The API uses the NSE calendar in `data/calendar/nse_sessions_2026.csv` to select
+completed sessions and the next forecast date. Its 2026 closures come from
+the [NSE capital-market circular](https://nsearchives.nseindia.com/content/circulars/CMTR71775.pdf),
+with the [January 15 amendment](https://nsearchives.nseindia.com/content/circulars/CMTR72260.pdf).
+The November 8 Muhurat session is listed as special; its intraday hours were
+not available in the initial circular, so the API does not claim a normal
+market-open status for that session. NSE may revise the schedule. Add the next
+annual CSV from an NSE circular before 2027, and update the FOMC event list;
+missing calendar years fail explicitly
+instead of silently assigning a wrong date.
