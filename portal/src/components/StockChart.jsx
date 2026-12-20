@@ -202,7 +202,7 @@ const StockChart = ({ historicalData, indicators }) => {
             SYNC <span>OK</span>
           </div>
           <div className="chart-footer-meta">
-            FEED <span>REALTIME</span>
+            FEED <span>DAILY</span>
           </div>
         </div>
       </div>

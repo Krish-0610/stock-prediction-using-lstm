@@ -1,16 +1,15 @@
-# React + Vite
+# React forecast dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Start the Flask API from the repository root with `python app.py`, then run
+`npm ci` and `npm run dev` here. The dashboard uses
+`http://localhost:5000/api` unless `VITE_API_BASE` is set.
 
-Currently, two official plugins are available:
+The dashboard shows saved-model forecasts, the latest available historical
+price data, and evaluation on the model's saved holdout period. A model trained
+with an older pipeline is shown as needing retraining; failed forecasts are
+never displayed as zero prices. When an LSTM's held-out close-price error is
+higher than the unchanged-price baseline, the forecast is marked as a research
+result with that limitation visible.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Use `npm run lint` and `npm run build` before merging frontend changes. The
+backend commands and model evaluation method are documented in the root README.

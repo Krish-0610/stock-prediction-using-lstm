@@ -7,10 +7,11 @@ import Evaluation from './components/Evaluation';
 import BacktestView from './components/BacktestView';
 import './App.css';
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5000/api';
 
 function App() {
   const [config, setConfig] = useState(null);
+  const [configError, setConfigError] = useState(null);
   const [selectedIndex, setSelectedIndex] = useState('nifty50');
   const [timeframe, setTimeframe] = useState(365);
   const [indicators, setIndicators] = useState({
@@ -24,7 +25,13 @@ function App() {
   const [data, setData] = useState({
     historical: [],
     prediction: null,
-    evaluation: null
+    evaluation: null,
+    forecastError: null,
+    historicalError: null,
+    predictionDay: null,
+    lastDataDate: null,
+    marketOpen: false,
+    marketStatus: 'unknown'
   });
   
   const [loading, setLoading] = useState(true);
@@ -34,6 +41,7 @@ function App() {
   const [evalDays, setEvalDays] = useState(30);
   const [backtestData, setBacktestData] = useState(null);
   const [backtestLoading, setBacktestLoading] = useState(false);
+  const [backtestError, setBacktestError] = useState(null);
 
   // Initial config load
   useEffect(() => {
@@ -43,14 +51,7 @@ function App() {
         setConfig(res.data);
       } catch (err) {
         console.error('Failed to load config', err);
-        // Fallback
-        setConfig({
-          indexes: {
-            "nifty50": { "ticker": "^NSEI" },
-            "banknifty": { "ticker": "^NSEBANK" },
-            "niftyit": { "ticker": "^CNXIT" }
-          }
-        });
+        setConfigError('Cannot connect to the forecast API. Start the Flask server and reload.');
       }
     };
     fetchConfig();
@@ -58,62 +59,87 @@ function App() {
 
   // Data fetching effect
   useEffect(() => {
+    const controller = new AbortController();
     const fetchData = async () => {
       setLoading(true);
       setError(null);
+      setData({
+        historical: [], prediction: null, evaluation: null,
+        forecastError: null, historicalError: null,
+        predictionDay: null, lastDataDate: null, marketOpen: false, marketStatus: 'unknown'
+      });
       try {
         const [forecastRes, evalRes] = await Promise.all([
           axios.get(`${API_BASE}/forecast`, {
-            params: { index: selectedIndex, days: timeframe }
+            params: { index: selectedIndex, days: timeframe },
+            signal: controller.signal
           }),
           axios.get(`${API_BASE}/evaluation`, {
-            params: { index: selectedIndex }
+            params: { index: selectedIndex },
+            signal: controller.signal
           }).catch(() => ({ data: null }))
         ]);
 
+        if (controller.signal.aborted) return;
         setData({
           historical: forecastRes.data.historical || [],
           prediction: forecastRes.data.prediction,
-          evaluation: evalRes.data
+          evaluation: evalRes.data,
+          forecastError: forecastRes.data.forecast_error,
+          historicalError: forecastRes.data.historical_error,
+          predictionDay: forecastRes.data.prediction_day,
+          lastDataDate: forecastRes.data.last_data_date,
+          marketOpen: forecastRes.data.market_open,
+          marketStatus: forecastRes.data.market_status
         });
       } catch (err) {
+        if (controller.signal.aborted) return;
         console.error(err);
-        setError('Failed to fetch data from backend.');
+        setError(err.response?.data?.error || 'Failed to fetch data from backend.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     if (config) {
       fetchData();
     }
+    return () => controller.abort();
   }, [selectedIndex, timeframe, config]);
 
   // Backtest data fetching effect
   useEffect(() => {
     if (view !== 'evaluation' || !config) return;
+    const controller = new AbortController();
     const fetchBacktest = async () => {
       setBacktestLoading(true);
+      setBacktestError(null);
       try {
         const res = await axios.get(`${API_BASE}/backtest`, {
-          params: { index: selectedIndex, days: evalDays }
+          params: { index: selectedIndex, days: evalDays },
+          signal: controller.signal
         });
+        if (controller.signal.aborted) return;
         setBacktestData(res.data);
       } catch (err) {
+        if (controller.signal.aborted) return;
         console.error('Backtest fetch failed', err);
         setBacktestData(null);
+        setBacktestError(err.response?.data?.error || 'Could not load the held-out evaluation.');
       } finally {
-        setBacktestLoading(false);
+        if (!controller.signal.aborted) setBacktestLoading(false);
       }
     };
     fetchBacktest();
+    return () => controller.abort();
   }, [view, selectedIndex, evalDays, config]);
 
-  const isMarketOpen = new Date().getHours() > 9 && new Date().getHours() < 16 && new Date().getDay() !== 0 && new Date().getDay() !== 6;
+  const isMarketOpen = data.marketOpen;
   const lastClose = data.historical.length > 0 
     ? data.historical[data.historical.length - 1].Close 
-    : 0;
+    : data.prediction?.previous_close;
 
+  if (configError) return <div style={{padding: '48px', color: 'var(--text-primary)'}}>{configError}</div>;
   if (!config) return <div style={{padding: '48px', color: 'var(--text-primary)', fontFamily: 'monospace'}}>SYS.BOOT...</div>;
 
   return (
@@ -136,11 +162,13 @@ function App() {
         <header className="header">
           <div className="header-left">
             <h1>{selectedIndex.toUpperCase()}</h1>
-            <p className="header-ticker">TICKER: {config.indexes[selectedIndex]?.ticker || 'UNKNOWN'} // STRAT: HYBRID LSTM</p>
+            <p className="header-ticker">TICKER: {config.indexes[selectedIndex]?.ticker || 'UNKNOWN'} // MODEL: STACKED LSTM</p>
           </div>
           <div className="market-status">
             <div className={`status-dot ${isMarketOpen ? 'active' : 'off'}`}></div>
-            <span>{isMarketOpen ? 'Market Open' : 'Market Closed'}</span>
+            <span>{data.marketStatus === 'special_session_schedule_unavailable'
+              ? 'Special session hours unconfirmed'
+              : isMarketOpen ? 'Market Open' : 'Market Closed'}</span>
           </div>
         </header>
 
@@ -163,7 +191,13 @@ function App() {
               <ForecastHero 
                 prediction={data.prediction} 
                 lastClose={lastClose}
+                error={data.forecastError}
+                predictionDay={data.predictionDay}
+                lastDataDate={data.lastDataDate}
+                evaluation={data.evaluation}
               />
+
+              {data.historicalError && <div className="api-error">Historical data unavailable: {data.historicalError}</div>}
 
               <div className="dashboard-grid">
                 <StockChart 
@@ -175,7 +209,7 @@ function App() {
               </div>
             </>
           ) : (
-            <BacktestView backtestData={backtestData} loading={backtestLoading} />
+            <BacktestView backtestData={backtestData} loading={backtestLoading} error={backtestError} />
           )}
         </div>
       </main>

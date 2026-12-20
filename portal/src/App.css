@@ -982,3 +982,12 @@ input[type="checkbox"] {
   color: var(--text-dim);
   opacity: 0.6;
 }
+.api-error, .api-note {
+  padding: 10px 32px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.api-error {
+  color: #ff3333;
+}

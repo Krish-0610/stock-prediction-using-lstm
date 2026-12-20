@@ -36,7 +36,7 @@ const Sidebar = ({
         <span className="logo-name" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Layers size={18} /> MarketSeq
         </span>
-        <span className="logo-meta">v3.0 | TERMINAL ENGINE</span>
+        <span className="logo-meta">v0.2 | RESEARCH FORECAST</span>
       </div>
 
       <div className="sidebar-section">

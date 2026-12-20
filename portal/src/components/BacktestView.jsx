@@ -73,7 +73,7 @@ const ErrorTooltip = ({ active, payload, label }) => {
   return null;
 };
 
-const BacktestView = ({ backtestData, loading }) => {
+const BacktestView = ({ backtestData, loading, error }) => {
   if (loading) {
     return (
       <div className="backtest-container" style={{ position: 'relative' }}>
@@ -89,8 +89,8 @@ const BacktestView = ({ backtestData, loading }) => {
     return (
       <div className="backtest-container">
         <div className="backtest-empty">
-          <div className="backtest-empty-text">No Backtest Data</div>
-          <div className="backtest-empty-sub">Select an instrument and eval period to begin</div>
+          <div className="backtest-empty-text">Held-out evaluation unavailable</div>
+          <div className="backtest-empty-sub">{error || 'Select an instrument and evaluation period.'}</div>
         </div>
       </div>
     );
@@ -108,6 +108,7 @@ const BacktestView = ({ backtestData, loading }) => {
 
   return (
     <div className="backtest-container">
+      <div className="api-note">Saved model holdout: {backtestData.holdout_start} to {backtestData.holdout_end}. Showing the latest {results.length} session(s) from that period.</div>
       {/* ─── A) Summary Metrics Row ─── */}
       <div className="backtest-metrics">
         <div className="metric-card">
@@ -116,7 +117,7 @@ const BacktestView = ({ backtestData, loading }) => {
             {summary.directional_accuracy.toFixed(1)}%
           </span>
           <span className="metric-sub" style={{ color: dirAccColor }}>
-            {summary.directional_accuracy > 50 ? '▲ Bullish Edge' : '▼ Weak Signal'}
+            {summary.directional_accuracy > 50 ? 'Above 50% on holdout' : 'At or below 50% on holdout'}
           </span>
         </div>
 
@@ -134,9 +135,9 @@ const BacktestView = ({ backtestData, loading }) => {
 
         <div className="metric-card">
           <span className="metric-label">Avg Error Close</span>
-          <span className="metric-value">₹{summary.avg_error_close.toFixed(1)}</span>
+          <span className="metric-value">{summary.avg_error_close.toFixed(1)} pts</span>
           <span className="metric-sub" style={{ color: colors.textSecondary }}>
-            Max: ₹{summary.max_error_close.toFixed(1)}
+            Max: {summary.max_error_close.toFixed(1)} pts
           </span>
         </div>
 
@@ -265,7 +266,7 @@ const BacktestView = ({ backtestData, loading }) => {
                 <th>Date</th>
                 <th>Pred Close</th>
                 <th>Actual Close</th>
-                <th>Error (₹)</th>
+                <th>Error (pts)</th>
                 <th>Error (%)</th>
                 <th>Direction</th>
               </tr>
