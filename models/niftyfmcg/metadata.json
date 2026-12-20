@@ -1,21 +1,21 @@
 {
+  "artifact_version": 3,
   "index": "niftyfmcg",
   "ticker": "^CNXFMCG",
+  "price_source": "Yahoo Finance",
   "time_step": 100,
   "features": [
-    "Close",
-    "High_^CNXFMCG",
-    "Low_^CNXFMCG",
-    "Open",
-    "Volume_^CNXFMCG",
-    "MA100",
-    "MA200",
-    "EMA50",
     "RSI",
-    "MACD",
-    "MACD_Signal",
     "STOCH_RSI_K",
     "STOCH_RSI_D",
+    "High_rel",
+    "Low_rel",
+    "Open_rel",
+    "MA100_rel",
+    "MA200_rel",
+    "EMA50_rel",
+    "MACD_rel",
+    "MACD_Signal_rel",
     "sp500_ret_^GSPC",
     "nasdaq_ret_^IXIC",
     "vix_ret_^INDIAVIX",
@@ -31,7 +31,87 @@
     "y_close",
     "y_open"
   ],
-  "trained_on": "2026-01-19 20:58:46.167975",
-  "input_scaler_MIN": "[ 1.95928496e+04  1.96676504e+04  1.94572500e+04  1.95913008e+04\n  0.00000000e+00  2.11731295e+04  2.07376990e+04  2.05561955e+04\n  1.05780149e+01 -1.66820383e+03 -1.40951577e+03  0.00000000e+00\n  0.00000000e+00 -1.19840552e-01 -1.23213313e-01 -2.97502699e-01\n -3.05966065e+00 -1.85392253e-02  0.00000000e+00  0.00000000e+00\n  0.00000000e+00  0.00000000e+00  0.00000000e+00]",
-  "target_scaler_MAX": "[0.08995764 0.08161324]"
+  "target_definition": "log(price[t] / close[t-1]); input ends at t-1",
+  "feature_lag": "macro and event flags lagged one NSE session",
+  "feature_data_sha256": "9980ef95db8ddb4f09a0b88fc8cc5998f4cc354060fd6b2554054ab9b6da102a",
+  "feature_data_file": "features.csv.gz",
+  "trained_on": "2026-12-20T13:03:39.307884+00:00",
+  "data_start": "2017-10-09",
+  "data_end": "2026-12-18",
+  "train_end": "2024-03-18",
+  "test_start": "2024-03-19",
+  "test_end": "2026-12-18",
+  "training_sequences": 1475,
+  "test_sessions": 676,
+  "split_ratio": 0.7,
+  "seed": 42,
+  "epochs_run": 12,
+  "batch_size": 32,
+  "learning_rate": 0.001,
+  "dependency_versions": {
+    "keras": "3.15.0",
+    "tensorflow": "2.21.0",
+    "numpy": "2.5.1",
+    "pandas": "3.0.3",
+    "scikit-learn": "1.9.0",
+    "yfinance": "1.5.1"
+  },
+  "holdout_metrics": {
+    "lstm": {
+      "sessions": 676,
+      "close": {
+        "mae": 525.6582,
+        "rmse": 650.9675,
+        "mape_pct": 0.9922
+      },
+      "open": {
+        "mae": 175.7463,
+        "rmse": 284.7409,
+        "mape_pct": 0.3314
+      },
+      "directional_accuracy_pct": 48.2249
+    },
+    "persistence": {
+      "sessions": 676,
+      "close": {
+        "mae": 373.1596,
+        "rmse": 492.1952,
+        "mape_pct": 0.6995
+      },
+      "open": {
+        "mae": 159.1405,
+        "rmse": 268.1402,
+        "mape_pct": 0.2976
+      },
+      "directional_accuracy_pct": 0.0
+    },
+    "mean_return": {
+      "sessions": 676,
+      "close": {
+        "mae": 374.846,
+        "rmse": 493.3944,
+        "mape_pct": 0.703
+      },
+      "open": {
+        "mae": 156.0225,
+        "rmse": 269.5661,
+        "mape_pct": 0.2938
+      },
+      "directional_accuracy_pct": 48.2249
+    },
+    "ridge": {
+      "sessions": 676,
+      "close": {
+        "mae": 385.2577,
+        "rmse": 504.6931,
+        "mape_pct": 0.7233
+      },
+      "open": {
+        "mae": 159.7939,
+        "rmse": 274.2193,
+        "mape_pct": 0.3004
+      },
+      "directional_accuracy_pct": 46.5976
+    }
+  }
 }

@@ -1,21 +1,21 @@
 {
+  "artifact_version": 3,
   "index": "nifty50",
   "ticker": "^NSEI",
+  "price_source": "Yahoo Finance",
   "time_step": 100,
   "features": [
-    "Close",
-    "High_^NSEI",
-    "Low_^NSEI",
-    "Open",
-    "Volume_^NSEI",
-    "MA100",
-    "MA200",
-    "EMA50",
     "RSI",
-    "MACD",
-    "MACD_Signal",
     "STOCH_RSI_K",
     "STOCH_RSI_D",
+    "High_rel",
+    "Low_rel",
+    "Open_rel",
+    "MA100_rel",
+    "MA200_rel",
+    "EMA50_rel",
+    "MACD_rel",
+    "MACD_Signal_rel",
     "sp500_ret_^GSPC",
     "nasdaq_ret_^IXIC",
     "vix_ret_^INDIAVIX",
@@ -31,7 +31,87 @@
     "y_close",
     "y_open"
   ],
-  "trained_on": "2026-01-19 19:53:49.827429",
-  "input_scaler_MIN": "[ 7.61025000e+03  7.97004980e+03  7.51110010e+03  7.73514990e+03\n  0.00000000e+00  8.41321848e+03  8.11713151e+03  8.22275161e+03\n  6.67976424e+00 -1.00583746e+03 -8.48332753e+02  0.00000000e+00\n  0.00000000e+00 -1.19840552e-01 -1.23213313e-01 -2.97502699e-01\n -3.05966065e+00 -1.85392253e-02  0.00000000e+00  0.00000000e+00\n  0.00000000e+00  0.00000000e+00  0.00000000e+00]",
-  "target_scaler_MAX": "[0.06414545 0.05137272]"
+  "target_definition": "log(price[t] / close[t-1]); input ends at t-1",
+  "feature_lag": "macro and event flags lagged one NSE session",
+  "feature_data_sha256": "dbd4b2f7d0580c5e4654bff938f6084b3883a8c839d87e7fd40fd804e7fddbdd",
+  "feature_data_file": "features.csv.gz",
+  "trained_on": "2026-12-20T12:54:43.044688+00:00",
+  "data_start": "2017-10-09",
+  "data_end": "2026-12-18",
+  "train_end": "2024-03-15",
+  "test_start": "2024-03-18",
+  "test_end": "2026-12-18",
+  "training_sequences": 1486,
+  "test_sessions": 680,
+  "split_ratio": 0.7,
+  "seed": 42,
+  "epochs_run": 13,
+  "batch_size": 32,
+  "learning_rate": 0.001,
+  "dependency_versions": {
+    "keras": "3.15.0",
+    "tensorflow": "2.21.0",
+    "numpy": "2.5.1",
+    "pandas": "3.0.3",
+    "scikit-learn": "1.9.0",
+    "yfinance": "1.5.1"
+  },
+  "holdout_metrics": {
+    "lstm": {
+      "sessions": 680,
+      "close": {
+        "mae": 166.3431,
+        "rmse": 223.9901,
+        "mape_pct": 0.6904
+      },
+      "open": {
+        "mae": 91.7213,
+        "rmse": 146.1141,
+        "mape_pct": 0.3812
+      },
+      "directional_accuracy_pct": 51.3235
+    },
+    "persistence": {
+      "sessions": 680,
+      "close": {
+        "mae": 149.3586,
+        "rmse": 207.0093,
+        "mape_pct": 0.62
+      },
+      "open": {
+        "mae": 85.1344,
+        "rmse": 139.8967,
+        "mape_pct": 0.3541
+      },
+      "directional_accuracy_pct": 0.1471
+    },
+    "mean_return": {
+      "sessions": 680,
+      "close": {
+        "mae": 149.4896,
+        "rmse": 207.1171,
+        "mape_pct": 0.6207
+      },
+      "open": {
+        "mae": 85.6561,
+        "rmse": 141.192,
+        "mape_pct": 0.3563
+      },
+      "directional_accuracy_pct": 51.3235
+    },
+    "ridge": {
+      "sessions": 680,
+      "close": {
+        "mae": 150.8446,
+        "rmse": 208.7086,
+        "mape_pct": 0.626
+      },
+      "open": {
+        "mae": 88.4034,
+        "rmse": 144.1448,
+        "mape_pct": 0.3674
+      },
+      "directional_accuracy_pct": 50.1471
+    }
+  }
 }
